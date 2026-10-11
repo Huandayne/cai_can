@@ -1,0 +1,21 @@
+* thu thập và phân tích yêu cầu
+- thu nhận thông tin từ hệ thống phần cứng gồm
+    + thời gian thu
+    + khối lượng mỗi loadcell (cục cảm biến lực) đo được
+    + khối lượng tổng 4 loadcell đang chịu
+    + lưu trữ vào cơ sở dữ liệu trên máy tính cá nhân (local SQL)\
+    + giao diện hiển thị theo thời gian thực (là cái trục tọa độ Oxy ấy)
+    
+- cơ sở dữ liệu sẽ gồm
+    + thông tin bệnh nhân
+    + thời gian thu
+    + khối lượng mỗi loadcell đo được
+    + tổng khối lượng 4 loadcell đang chịu
+
+* thiết kế hệ thống
+    - giao diện gồm các thành phần:
+        + khu vực đồ thị hiển thị theo thời gian thực (của cả 4 loadcell và tổng khối lượng), có ghi chú ở dưới
+        + các thông tin cơ bản nhất của bệnh nhân
+
+* Triển khai mã nguồn
+    - sử dụng html, css, javaScript
