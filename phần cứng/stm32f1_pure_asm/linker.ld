@@ -1,4 +1,0 @@
-memory
-{
-    flash(rx):origin = 
-}
