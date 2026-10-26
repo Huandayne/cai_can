@@ -1,0 +1,28 @@
+body {
+    background-color: blueviolet;
+    font-size: 30px;
+    text-align: center;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: white;
+}
+
+h1 {
+    font-size: 50px;
+    font-weight: bold;
+}
+
+h2 {
+    font-size: 40px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.patient-info {
+    margin-top: 20px;
+}
+
+.patient-info p {
+    font-size: 30px;
+    text-align: left;
+    margin: 10px 0;
+}

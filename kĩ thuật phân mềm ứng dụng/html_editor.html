@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trình Soạn Thảo HTML - Tích hợp Đồ thị Real-time (Web Serial)</title>
+    <!-- Nhúng thư viện Chart.js để vẽ biểu đồ -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+
+        body {
+            background-color: #f4f6f9;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .editor-container {
+            width: 100%;
+            max-width: 950px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        /* Thanh công cụ */
+        .toolbar {
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #ddd;
+            padding: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .toolbar button,
+        .toolbar select,
+        .toolbar input[type="color"] {
+            padding: 6px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background-color: #fff;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .toolbar button:hover {
+            background-color: #e2e6ea;
+        }
+
+        .btn-special {
+            background-color: #2ecc71 !important;
+            color: white;
+            font-weight: bold;
+            border: none !important;
+        }
+
+        .btn-special:hover {
+            background-color: #27ae60 !important;
+        }
+
+        .toolbar label {
+            font-size: 12px;
+            color: #555;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Vùng soạn thảo văn bản */
+        #editor {
+            min-height: 350px;
+            padding: 20px;
+            outline: none;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        #editor:focus {
+            background-color: #fafafa;
+        }
+
+        /* Khung hiển thị mã HTML sinh ra */
+        .html-output-container {
+            width: 100%;
+            max-width: 950px;
+            margin-top: 20px;
+        }
+
+        .html-output-container h3 {
+            font-size: 16px;
+            margin-bottom: 8px;
+            color: #444;
+        }
+
+        #html-code {
+            width: 100%;
+            height: 180px;
+            background-color: #282c34;
+            color: #61afef;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 14px;
+            border: none;
+            resize: vertical;
+        }
+
+        /* CSS mẫu cho Widget Đồ thị Real-time khi hiển thị */
+        .serial-widget {
+            border: 2px dashed #3498db;
+            padding: 15px;
+            border-radius: 8px;
+            background: #fdfefe;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Trình Soạn Thảo HTML & Đồ thị Cân điện tử (Web Serial)</h2>
+
+    <div class="editor-container">
+        <!-- Thanh công cụ -->
+        <div class="toolbar">
+            <button onclick="execCmd('bold')"><b>B</b></button>
+            <button onclick="execCmd('italic')"><i>I</i></button>
+            <button onclick="execCmd('underline')"><u>U</u></button>
+
+            <span style="color:#ccc">|</span>
+
+            <label>Màu chữ:
+                <input type="color" onchange="execCmdWithArg('foreColor', this.value)" value="#000000">
+            </label>
+
+            <select onchange="execCmdWithArg('formatBlock', this.value)">
+                <option value="P">Đoạn văn (Normal)</option>
+                <option value="H1">Tiêu đề 1 (H1)</option>
+                <option value="H2">Tiêu đề 2 (H2)</option>
+            </select>
+
+            <span style="color:#ccc">|</span>
+
+            <button onclick="execCmd('justifyLeft')">⬅ Trái</button>
+            <button onclick="execCmd('justifyCenter')">↔ Giữa</button>
+            <button onclick="execCmd('justifyRight')">➡ Phải</button>
+
+            <span style="color:#ccc">|</span>
+            <!-- Nút chèn Đồ thị Real-time Web Serial -->
+            <button class="btn-special" onclick="insertSerialPlotterWidget()">🔌 Chèn Đồ thị Real-time (Web
+                Serial)</button>
+        </div>
+
+        <!-- Vùng soạn thảo -->
+        <div id="editor" contenteditable="true" oninput="updateHTMLOutput()">
+            <p>Nhập báo cáo dự án hoặc tài liệu hướng dẫn cân điện tử tại đây...</p>
+        </div>
+    </div>
+
+    <!-- Khung mã HTML tự động sinh ra -->
+    <div class="html-output-container">
+        <h3>Mã HTML đầy đủ tự động tạo ra (bao gồm mã kết nối phần cứng):</h3>
+        <textarea id="html-code" readonly></textarea>
+    </div>
+
+    <script>
+        function execCmd(command) {
+            document.execCommand(command, false, null);
+            updateHTMLOutput();
+        }
+
+        function execCmdWithArg(command, arg) {
+            document.execCommand(command, false, arg);
+            updateHTMLOutput();
+        }
+
+        function updateHTMLOutput() {
+            const editorContent = document.getElementById('editor').innerHTML;
+            document.getElementById('html-code').value = editorContent;
+        }
+
+        // Chèn đoạn mã Widget đồ thị Web Serial vào vị trí con trỏ
+        function insertSerialPlotterWidget() {
+            const widgetHTML = `
+            <div class="serial-widget">
+                <h4 style="margin-bottom: 8px; color: #2c3e50;">📊 Đồ thị Trọng lượng / Trọng tâm Real-time (Cân điện tử)</h4>
+                <div style="margin-bottom: 10px;">
+                    <button onclick="startSerialConnection(this)" style="padding: 6px 14px; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer;">Kết nối Cân (COM Port)</button>
+                    <span class="serial-status" style="margin-left: 10px; font-size: 14px; color: #e74c3c;">Trạng thái: Đã ngắt kết nối</span>
+                </div>
+                <div style="position: relative; width: 100%; height: 250px;">
+                    <canvas class="liveSerialChart"></canvas>
+                </div>
+            </div>
+            <p><br></p>`; // Thêm dòng trống phía dưới để dễ gõ tiếp
+
+            document.execCommand('insertHTML', false, widgetHTML);
+            updateHTMLOutput();
+
+            // Tự động khởi tạo biểu đồ trong editor ngay sau khi chèn
+            initChartsInEditor();
+        }
+
+        // Khởi tạo Chart.js cho các widget trong trình soạn thảo
+        function initChartsInEditor() {
+            const canvasList = document.querySelectorAll('#editor .liveSerialChart');
+            canvasList.forEach((canvas, index) => {
+                if (!canvas.chartInstance) {
+                    const ctx = canvas.getContext('2d');
+                    canvas.chartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: [],
+                            datasets: [{
+                                label: 'Giá trị cảm biến (Loadcell/CoP)',
+                                data: [],
+                                borderColor: '#3498db',
+                                backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                                borderWidth: 2,
+                                tension: 0.2,
+                                fill: true
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: false, // Tắt animation để vẽ mượt real-time
+                            scales: {
+                                y: { beginAtZero: true }
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        // Hàm xử lý kết nối Web Serial (được nhúng vào widget)
+        window.startSerialConnection = async function (btn) {
+            const widget = btn.closest('.serial-widget');
+            const statusSpan = widget.querySelector('.serial-status');
+            const canvas = widget.querySelector('.liveSerialChart');
+            const chart = canvas.chartInstance;
+
+            if (!('serial' in navigator)) {
+                alert('Trình duyệt của bạn không hỗ trợ Web Serial API! Vui lòng dùng Chrome hoặc Edge.');
+                return;
+            }
+
+            try {
+                const port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 115200 }); // Tốc độ baud tương tự cấu hình vi điều khiển
+
+                statusSpan.innerText = 'Trạng thái: Đang kết nối...';
+                statusSpan.style.color = '#f39c12';
+                btn.innerText = 'Ngắt kết nối';
+                btn.onclick = () => { port.close(); statusSpan.innerText = 'Đã ngắt'; btn.innerText = 'Kết nối Cân'; };
+
+                const textDecoder = new TextDecoderStream();
+                const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+                const reader = textDecoder.readable.getReader();
+
+                let counter = 0;
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    if (value) {
+                        // Giả định dữ liệu nhận từ vi điều khiển là dạng số hoặc chuỗi số trên từng dòng
+                        let lines = value.split('\n');
+                        lines.forEach(line => {
+                            let val = parseFloat(line.trim());
+                            if (!isNaN(val)) {
+                                counter++;
+                                if (chart.data.labels.length > 50) {
+                                    chart.data.labels.shift();
+                                    chart.data.datasets[0].data.shift();
+                                }
+                                chart.data.labels.push(counter);
+                                chart.data.datasets[0].data.push(val);
+                                chart.update();
+                            }
+                        });
+                    }
+                }
+            } catch (error) {
+                console.error('Lỗi Serial:', error);
+                statusSpan.innerText = 'Trạng thái: Lỗi kết nối';
+                statusSpan.style.color = '#e74c3c';
+            }
+        };
+
+        // Khởi chạy quét ban đầu
+        initChartsInEditor();
+        updateHTMLOutput();
+    </script>
+</body>
+
+</html>
